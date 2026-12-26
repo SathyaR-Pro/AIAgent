@@ -25,14 +25,14 @@ def fetch_executive_orders_and_load(days: int = 60):
         
         'conditions[publication_date][gte]': start_date.strftime('%Y-%m-%d'),
         'conditions[publication_date][lte]': end_date.strftime('%Y-%m-%d'),
-        'conditions[type]': settings.EXECUTIVE_ORDER_DOCUMENT_TYPE
+        'conditions[type][]': settings.EXECUTIVE_ORDER_DOCUMENT_TYPE
     }
 
     logger.info(f"Fetching from Federal Register API for dates {start_date.strftime('%Y-%m-%d')} to {end_date.strftime('%Y-%m-%d')}...")
     
     conn = None
     try:
-        response = requests.get(settings.FEDERAL_REGISTER_API_BASE_URL, params=params)
+        response = requests.get(settings.FEDERAL_REGISTER_API_BASE_URL, params=params, timeout=30)
         response.raise_for_status() 
         data = response.json()
         
@@ -49,19 +49,10 @@ def fetch_executive_orders_and_load(days: int = 60):
             document_type = doc.get('type')
             title = doc.get('title')
             publication_date = doc.get('publication_date')
-            abstract_html_url = doc.get('abstract_html_url')
             html_url = doc.get('html_url')
             retrieval_date = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-            abstract_text = None
-            if abstract_html_url:
-                try:
-                    abstract_response = requests.get(abstract_html_url, timeout=5)
-                    abstract_response.raise_for_status()
-                    abstract_text = abstract_response.text.strip()
-                except requests.exceptions.RequestException as e:
-                    logger.warning(f"Could not fetch abstract for {document_number} from {abstract_html_url}: {e}")
-                    abstract_text = "Abstract fetch failed."
+            abstract_text = doc.get('abstract')
 
             try:
                 cursor.execute('''
